@@ -15,6 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cli": "node src/engine/cli.ts",
+    "fixtures": "node tests/tools/makeFixtures.ts",
+    "calibrate": "node tests/tools/calibrate.ts",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder"
   },
