@@ -141,10 +141,10 @@ Urutan tahap tidak boleh dibalik. Tahap awal murah dan menyaring sebelum tahap m
 | Posisi di UI | Perilaku |
 | --- | --- |
 | Sama persis | Hanya duplikat persis (hash penuh) |
-| Mirip banget | Jarak Hamming ≤ A \[KALIBRASI\] |
-| Agak mirip | Jarak Hamming ≤ B \[KALIBRASI\] |
+| Mirip banget | Jarak Hamming ≤ 5 (hasil kalibrasi awal M2; lihat `docs/benchmark-m2.md`) |
+| Agak mirip | Jarak Hamming ≤ 8 (hasil kalibrasi awal M2; lihat `docs/benchmark-m2.md`) |
 
-Nilai awal untuk benchmark: A = 4, B = 8. Ini hanya titik mulai pengujian, bukan nilai final. Nilai final diambil dari hasil benchmark.
+Nilai awal untuk benchmark: A = 4, B = 8. Hasil kalibrasi M2 menetapkan **A = 5** dan **B = 8** pada fixture baseline (`docs/benchmark-m2.md`); kalibrasi ulang dapat dijalankan dengan `npm run calibrate` setelah mengisi `tests/source-photos/`.
 
 Dokumen non-gambar (pdf, docx, zip, dan lain-lain) hanya dicek duplikat persis di v1.
 
