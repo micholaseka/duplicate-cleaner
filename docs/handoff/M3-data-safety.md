@@ -33,4 +33,25 @@ Menjamin tidak ada kehilangan data atau penghapusan permanen yang tidak disengaj
 1. **Injeksi `shell.trashItem` di M4**: `QuarantineManager` tidak pernah meng-import `electron`. Di `src/main/`, panggil `quarantineManager.purgeExpired((p) => shell.trashItem(p))` saat aplikasi siap (`app.whenReady()`).
 2. **Keamanan IPC `clean:apply` di M4 (PRD Bagian 11)**: Main process wajib menyimpan `lastScanGroups` dari hasil scan terakhir di memori dan memvalidasi bahwa setiap `groupId` dan `deleteIds` yang dikirim renderer lewat IPC memang cocok dengan `lastScanGroups` (renderer tidak boleh mengirim path arbitrer dari luar hasil scan).
 3. **Batas `deleteIds` per Grup (Q13)**: `QuarantineManager.applyClean` menerima array `deleteIds` (tidak dibatasi harus `members.length - 1`), sehingga pengguna di Layar 3 bebas memilih menyimpan lebih dari 1 foto per grup asalkan minimal 1 file tidak masuk `deleteIds`.
-4. **Milestone Berikutnya**: **M4 UI, Worker, & IPC** (`worker.ts`, `workerBridge.ts`, `ipc.ts`, `preload`, Store Zustand, dan 4 layar UI + dialog konfirmasi + menu Riwayat & Karantina).
+
+## Task Selanjutnya (Milestone 4 — UI, Worker, & IPC)
+Buat branch baru `feat/m4-ui-and-worker` dari `main`, lalu kerjakan berurutan:
+1. **Worker Thread & Bridge (`src/engine/worker.ts`, `src/main/workerBridge.ts`)**:
+   - Jalankan `runScanPipeline` di `worker_threads` agar UI Electron tidak pernah freeze.
+   - Simpan `ScanPipelineSnapshot` di worker/bridge untuk melayani `reclusterFromSnapshot(similarity)` (F-09) secara instan tanpa scan ulang.
+   - Dukung pembatalan scan (`scan:cancel` -> `AbortController` / pesan worker).
+2. **Main Process, IPC, & Preview Protocol (`src/main/ipc.ts`, `src/main/index.ts`, `src/main/settings.ts`, `src/preload/index.ts`)**:
+   - Daftarkan semua kontrak IPC: `scan:start`, `scan:progress`, `scan:cancel`, `scan:result`, `scan:recluster`, `clean:apply`, `clean:undo`, `quarantine:list`, `quarantine:purge`, `settings:get`, `settings:set`, `dialog:pickFolders`.
+   - Validasi input `clean:apply` terhadap `lastScanGroups` dan tolak folder sistem/tidak terbaca di `scan:start` (F-01).
+   - Sediakan custom protocol aman (mis. `dc-thumb://`) memakai `sharp` + `.rotate()` untuk thumbnail & preview ukuran penuh (mendukung HEIC/TIFF/EXIF-rotate), terbatas hanya pada path yang valid.
+   - Inisialisasi `QuarantineManager` di `app.getPath('userData')` dan jalankan `purgeExpired` ke `shell.trashItem` saat startup.
+3. **Zustand Store & i18n (`src/renderer/store/`, `src/renderer/i18n/id.json`, `en.json`)**:
+   - Semua teks UI wajib lewat `i18n` (default Bahasa Indonesia, siap ganti EN), tanpa istilah teknis ("Hamming", "dHash", "SHA-256").
+4. **4 Layar UI + Dialog + Riwayat (`src/renderer/screens/`, `src/renderer/components/`)**:
+   - Layar 1 (`PickFolder`): tombol besar "Pilih Folder", area drag-and-drop, daftar folder terbaru, opsi "+ Tambah folder" & "Mulai Cari", serta ikon Pengaturan (modal tersembunyi).
+   - Layar 2 (`Scanning`): progress bar, jumlah file diperiksa, tombol "Batal".
+   - Layar 3 (`Review`): ringkasan hemat, daftar kelompok kiri, panel foto berdampingan kanan dengan label "Disimpan"/"Dihapus" (toggle bebas minimal 1 disimpan), modal zoom foto, slider 3 posisi "Seberapa mirip?" (default `Mirip banget`, konfirmasi jika sudah ada edit manual), tab adaptif (`Semua` / `Foto` / `Dokumen`), dialog konfirmasi sebelum bersih.
+   - Layar 4 (`Done`): ringkasan hasil, tombol menonjol "Urungkan", tombol "Cari lagi".
+   - Modal/drawer ringkas "Riwayat & Karantina" untuk Undo lintas sesi atau buang ke Trash.
+5. **Verifikasi M4**:
+   - Unit/integration test untuk worker bridge, validasi IPC, dan alur state store; pastikan `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` lolos dan uji manual Electron GUI di Linux.
