@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { pickKeeper, sortMembersByKeeperPriority } from './keeperPicker.ts';
 import type { ImageVisualFeatures } from './perceptualHasher.ts';
 import type { DuplicateGroup, FileEntry, SimilarityLevel } from './types.ts';
 
@@ -332,11 +333,6 @@ function createGroupId(memberIds: string[]): string {
   return createHash('sha256').update(sorted.join('|')).digest('hex').slice(0, 16);
 }
 
-function makeFallbackKeeperId(members: FileEntry[]): string {
-  const sorted = [...members].sort(compareAnchorPriority);
-  return sorted[0]!.id;
-}
-
 /**
  * Combines exact groups and perceptual similarity clustering into non-overlapping DuplicateGroups.
  * - Anti-chain-effect: every similar member is verified directly against the highest-resolution anchor.
@@ -359,16 +355,17 @@ export function buildDuplicateGroups(
   } = options;
 
   if (similarity === 'exact') {
-    return exactGroups.map((members) => {
-      const keeperId = makeFallbackKeeperId(members);
+    return exactGroups.map((rawMembers) => {
+      const members = sortMembersByKeeperPriority(rawMembers);
+      const keeper = pickKeeper(members);
       const reclaimableBytes = members
-        .filter((m) => m.id !== keeperId)
+        .filter((m) => m.id !== keeper.id)
         .reduce((acc, m) => acc + m.size, 0);
       return {
         id: createGroupId(members.map((m) => m.id)),
         matchType: 'exact',
         members,
-        keeperId,
+        keeperId: keeper.id,
         distance: 0,
         reclaimableBytes,
       };
@@ -486,17 +483,17 @@ export function buildDuplicateGroups(
 
     if (clusterMembers.length >= 2) {
       assignedUnit[anchorIdx] = 1;
-      clusterMembers.sort(compareAnchorPriority);
-      const keeperId = clusterMembers[0]!.id;
-      const reclaimableBytes = clusterMembers
-        .filter((m) => m.id !== keeperId)
+      const orderedMembers = sortMembersByKeeperPriority(clusterMembers);
+      const keeper = pickKeeper(orderedMembers);
+      const reclaimableBytes = orderedMembers
+        .filter((m) => m.id !== keeper.id)
         .reduce((acc, m) => acc + m.size, 0);
 
       groups.push({
-        id: createGroupId(clusterMembers.map((m) => m.id)),
+        id: createGroupId(orderedMembers.map((m) => m.id)),
         matchType: hasSimilarMember ? 'similar' : 'exact',
-        members: clusterMembers,
-        keeperId,
+        members: orderedMembers,
+        keeperId: keeper.id,
         distance: hasSimilarMember ? maxDistance : 0,
         reclaimableBytes,
       });
@@ -507,16 +504,16 @@ export function buildDuplicateGroups(
   for (const exactBucket of exactGroups) {
     const first = exactBucket[0];
     if (!first || first.kind === 'image') continue;
-    const members = [...exactBucket].sort(compareAnchorPriority);
-    const keeperId = members[0]!.id;
+    const members = sortMembersByKeeperPriority(exactBucket);
+    const keeper = pickKeeper(members);
     const reclaimableBytes = members
-      .filter((m) => m.id !== keeperId)
+      .filter((m) => m.id !== keeper.id)
       .reduce((acc, m) => acc + m.size, 0);
     groups.push({
       id: createGroupId(members.map((m) => m.id)),
       matchType: 'exact',
       members,
-      keeperId,
+      keeperId: keeper.id,
       distance: 0,
       reclaimableBytes,
     });
