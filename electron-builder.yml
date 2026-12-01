@@ -1,0 +1,32 @@
+appId: com.duplicatecleaner.app
+productName: Duplicate Cleaner
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - "**/node_modules/sharp/**/*"
+  - "**/node_modules/@img/**/*"
+  - "**/node_modules/better-sqlite3/**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+linux:
+  category: Utility
+  target:
+    - target: AppImage
+      arch:
+        - x64
+        - arm64
+    - target: deb
+      arch:
+        - x64
+        - arm64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
